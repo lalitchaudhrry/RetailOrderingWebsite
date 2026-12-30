@@ -12,7 +12,7 @@ A full stack food ordering site: a React shop with 3D food models, and a Spring 
 | Backend    | Java 17, Spring Boot 3.5, Spring Security, JWT         |
 | Database   | MySQL 8 with Spring Data JPA (Hibernate)               |
 | Tests      | JUnit 5, MockMvc, H2                                   |
-| Deployment | Docker, AWS EC2 and CloudFront (CloudFormation)        |
+| Deployment | Docker, AWS EC2 and API Gateway (CloudFormation)       |
 
 ## What it does
 

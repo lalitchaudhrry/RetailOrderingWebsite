@@ -1,11 +1,11 @@
 # Deploying SpringBites to AWS
 
 ```
-Visitor --HTTPS--> CloudFront --HTTP--> EC2 server (Docker: Spring Boot + React, MySQL)
+Visitor --HTTPS--> API Gateway --private link--> EC2 server (Docker: Spring Boot + React, MySQL)
 ```
 
-- **CloudFront** gives a free `https://….cloudfront.net` address and caches pictures and scripts.
-- **EC2** is one `t4g.micro` server (1 GB; `t4g.small` with 2 GB is a choice in the template). Its firewall accepts web traffic only from CloudFront, and there is no SSH port.
+- **API Gateway** gives a free `https://….execute-api.….amazonaws.com` address and limits how many requests get through.
+- **EC2** is one `t4g.micro` server (1 GB; `t4g.small` with 2 GB is a choice in the template). Its firewall accepts web traffic only from API Gateway, and there is no SSH port.
 - **Secrets** are generated on the server at first start.
 
 ## Cost per month in USD, from the AWS price list on 30 December 2026
@@ -15,7 +15,7 @@ Visitor --HTTPS--> CloudFront --HTTP--> EC2 server (Docker: Spring Boot + React,
 | t4g.micro server                     | 4.09                | 7.74                    |
 | Public IPv4 address                  | 3.65                | 3.65                    |
 | 20 GB disk                           | 1.82                | 1.92                    |
-| CloudFront, in its free allowance    | 0                   | 0                       |
+| API Gateway, $1.29 per million requests in Sydney | under 1 | under 1             |
 | **Total before tax**                 | **about 10**        | **about 13**            |
 
 A `t4g.small` server adds about $4 in Mumbai or $8 in Sydney.
@@ -27,9 +27,9 @@ Some accounts are limited to one region. If Mumbai says "explicit deny in a serv
 ## Steps
 
 1. Merge the code to `main`, or note the branch name.
-2. In the AWS console choose your region. Open **VPC > Managed prefix lists** and copy the ID of `com.amazonaws.global.cloudfront.origin-facing`.
+2. In the AWS console choose your region.
 3. Open **Billing > Budgets** and create a monthly budget with an email alert.
-4. Open **CloudFormation > Create stack**, upload `deploy/aws.yaml`, name it `springbites`, paste the prefix list ID and create it.
+4. Open **CloudFormation > Create stack**, upload `deploy/aws.yaml`, name it `springbites`, set the branch and create it.
 5. When the first build has finished (up to an hour on a `t4g.micro`) open `WebsiteUrl` from the **Outputs** tab.
 6. The admin password is in **Systems Manager > Parameter Store > /springbites/admin-password**.
 
@@ -50,4 +50,5 @@ Delete the `springbites` stack, then delete the `/springbites/admin-password` pa
 ## Limits of this setup
 
 - The database is on the same server and has no backups. That is fine for a demo; a real shop would use Amazon RDS.
-- Traffic between CloudFront and the server is not encrypted. A real shop would add its own domain and a certificate there.
+- API Gateway to the server is plain HTTP, but it stays inside the private AWS network.
+- For visitors far from the region, CloudFront in front would load pictures faster. New AWS accounts must ask AWS Support to verify them before they can use it.
