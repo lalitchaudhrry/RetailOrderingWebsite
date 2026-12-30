@@ -38,7 +38,7 @@ export default function App() {
         </Suspense>
       </main>
       <footer className="footer">
-        <p className="wordmark">SpringBites</p>
+        <p className="wordmark">Spring<i>Bites</i></p>
         <p>A demo store. No payment is taken and no food is delivered.</p>
       </footer>
       <Notice />
@@ -49,7 +49,7 @@ export default function App() {
 function NotFound() {
   return (
     <div className="page">
-      <h1>This page isn't on the menu</h1>
+      <h1>This page isn't on the <i>menu</i></h1>
       <Link className="button" to="/">See the menu</Link>
     </div>
   )

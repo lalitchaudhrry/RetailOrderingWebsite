@@ -2,7 +2,7 @@
 
 A full stack food ordering site: a React shop with 3D food models, and a Spring Boot API with login, cart, stock and orders.
 
-![The SpringBites home page, showing a pizza whose eight slices are eight different pizzas](docs/home.png)
+![The SpringBites home page: a paper bag torn open, with a pizza of eight different slices inside](docs/home.jpg)
 
 ## Built with
 

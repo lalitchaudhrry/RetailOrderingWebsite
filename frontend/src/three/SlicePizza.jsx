@@ -53,7 +53,8 @@ function Slice({ slice, texture, selected, onSelect }) {
   )
 }
 
-function Pizza({ selected, onSelect, still }) {
+function Pizza({ selected, onSelect, still, show }) {
+  const plate = useRef(null)
   const pizza = useRef(null)
   const texture = useLoader(TextureLoader, '/food/hero-pizza.webp')
   texture.colorSpace = SRGBColorSpace
@@ -65,23 +66,30 @@ function Pizza({ selected, onSelect, still }) {
     const now = pizza.current.rotation.y
     const turn = Math.atan2(Math.sin(goal - now), Math.cos(goal - now))
     pizza.current.rotation.y = still ? goal : MathUtils.damp(now, now + turn, 4, delta)
+    if (show && !still) {
+      plate.current.rotation.y = show.current.turn
+      plate.current.scale.setScalar(show.current.size)
+    }
   })
 
   return (
-    <group ref={pizza} position-z={-0.12}>
-      {SLICES.map((slice, i) => (
-        <Slice key={i} slice={slice} texture={texture} selected={i === selected} onSelect={() => onSelect(i)} />
-      ))}
+    <group ref={plate}>
+      <group ref={pizza}>
+        {SLICES.map((slice, i) => (
+          <Slice key={i} slice={slice} texture={texture} selected={i === selected} onSelect={() => onSelect(i)} />
+        ))}
+      </group>
     </group>
   )
 }
 
-export default function SlicePizza({ selected, onSelect }) {
+/** `show` is a ref holding { turn, size }, so the page can spin the whole pizza while it opens and scrolls. */
+export default function SlicePizza({ selected, onSelect, show }) {
   return (
     <Stage camera={{ position: [0, 2.75, 2.1], fov: 34 }} fallback={<img src="/food/hero-pizza.webp" alt="" />}>
       {(still) => (
         <Suspense fallback={null}>
-          <Pizza selected={selected} onSelect={onSelect} still={still} />
+          <Pizza selected={selected} onSelect={onSelect} still={still} show={show} />
         </Suspense>
       )}
     </Stage>

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, session } from './api.js'
+import { imageUrl } from './format.js'
+import { dropInBag } from './motion.js'
 
 const EMPTY_CART = { items: [], totalAmount: 0 }
 const StoreContext = createContext(null)
@@ -41,15 +43,16 @@ export function StoreProvider({ children }) {
     if (user) api.cart().then(setCart).catch(() => {})
   }, [user])
 
-  /** Guests are sent to log in first; the item they tapped is added right after. */
+  /** Guests are sent to log in first; the item they tapped is added right after. `from` is where the food flies from. */
   const addToCart = useCallback(
-    async (product, quantity = 1) => {
+    async (product, quantity = 1, from = null) => {
       if (!session.load()) {
         navigate('/login', { state: { pending: { id: product.id, name: product.name, quantity } } })
         return
       }
       try {
         setCart(await api.addToCart(product.id, quantity))
+        dropInBag(imageUrl(product.imageKey), from)
         notify(`${product.name} added to your cart`, { to: '/cart', label: 'View cart' })
       } catch (error) {
         if (error.status !== 401) notify(error.message)
