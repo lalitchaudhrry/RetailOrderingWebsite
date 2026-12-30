@@ -16,8 +16,8 @@ COPY --from=frontend /app/dist ./src/main/resources/static
 RUN mvn -q package -DskipTests
 
 # 3. Small image with only Java and the jar
-FROM eclipse-temurin:17-jre-alpine
-RUN adduser -D app
+FROM eclipse-temurin:17-jre
+RUN useradd app
 USER app
 COPY --from=backend /app/target/*.jar /app.jar
 EXPOSE 8089
