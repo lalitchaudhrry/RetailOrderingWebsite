@@ -17,6 +17,11 @@ Parameters:
     Type: String
     Default: https://github.com/lalitchaudhrry/RetailOrderingWebsite.git
     AllowedPattern: "https://github\\.com/[A-Za-z0-9._/-]+"
+  ServerSize:
+    Type: String
+    Default: t4g.micro
+    AllowedValues: [t4g.micro, t4g.small]
+    Description: t4g.micro has 1 GB of memory, t4g.small has 2 GB and costs about twice as much
   CloudFrontPrefixList:
     Type: String
     Description: ID (pl-...) of com.amazonaws.global.cloudfront.origin-facing, from VPC > Managed prefix lists
@@ -120,7 +125,7 @@ Resources:
     Type: AWS::EC2::Instance
     DependsOn: [AddressAttachment, InternetRoute, SubnetRoutes]
     Properties:
-      InstanceType: t4g.small
+      InstanceType: !Ref ServerSize
       ImageId: !Ref UbuntuImage
       IamInstanceProfile: !Ref ServerProfile
       CreditSpecification:
@@ -139,8 +144,8 @@ Resources:
         Fn::Base64: !Sub |
           #!/bin/bash
           set -euxo pipefail
-          # 2 GB of swap so the first build fits in memory
-          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          # 3 GB of swap so the first build fits in memory
+          fallocate -l 3G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
           echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
           apt-get update
@@ -160,6 +165,8 @@ Resources:
             --type SecureString --overwrite --value "$ADMIN_PASSWORD" > /dev/null
           set -x
 
+          # One part at a time: building both at once needs more memory
+          docker build --target frontend .
           docker compose up -d --build
 
   Website:
