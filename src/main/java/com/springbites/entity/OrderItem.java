@@ -1,10 +1,14 @@
 package com.springbites.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.math.BigDecimal;
 
 @Entity
-@Data
+@Getter
+@Setter
 public class OrderItem {
 
     @Id
@@ -16,5 +20,7 @@ public class OrderItem {
 
     private Integer quantity;
 
-    private Double price;
+    // Price at the time of ordering, so later price changes don't rewrite old orders
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
 }

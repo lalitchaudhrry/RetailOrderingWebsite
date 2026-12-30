@@ -1,317 +1,100 @@
-This is the ReadMe file of Retail Ordering Website
+# SpringBites
 
----
+A full stack food ordering site: a React shop with 3D food models, and a Spring Boot API with login, cart, stock and orders.
 
-# SpringBites Backend
+![The SpringBites home page: a paper bag torn open, with a pizza of eight different slices inside](docs/home.jpg)
 
-A Spring Boot–based retail ordering backend that provides secure REST APIs for authentication, product management, cart handling, and order processing.
+## Built with
 
-## Built With
+| Layer      | Technology                                             |
+| ---------- | ------------------------------------------------------ |
+| Frontend   | React 19, React Router, Vite, Three.js                 |
+| Backend    | Java 17, Spring Boot 3.5, Spring Security, JWT         |
+| Database   | MySQL 8 with Spring Data JPA (Hibernate)               |
+| Tests      | JUnit 5, MockMvc, H2                                   |
+| Deployment | Docker, AWS EC2 and API Gateway (CloudFormation)       |
 
-* Spring Boot 3
-* Spring Security + JWT
-* Role-Based Access (ADMIN / USER)
-* Spring Data JPA (Hibernate)
-* MySQL
-* Global Exception Handling
-* Request Validation
+## What it does
 
----
+- Anyone can browse, search and filter the menu, and turn the food models in 3D
+- Customers register, log in, keep a cart, place orders and follow their status
+- Admins manage products and stock, and update order status
 
-## Features
+## Run it on your computer
 
-### Authentication & Security
+You need Java 17 or newer, Node 22 or newer, and MySQL running on port 3306.
 
-* JWT-based authentication
-* Role-based authorization
-* Stateless session management
-* Password encryption using BCrypt
-* Protected admin endpoints
-
-### User Capabilities
-
-* Register & login
-* Browse products
-* Manage cart
-* Place orders
-
-### Admin Capabilities
-
-* Manage brands
-* Manage categories
-* Manage products
-* Manage inventory
-
----
-
-## Project Structure
+**Backend.** Open the project folder in IntelliJ. In *Run > Edit Configurations*, add these environment variables to `SpringbitesBackendApplication`:
 
 ```
-RetailOrderingWebsite
-│
-├── .idea
-├── .mvn
-├── src
-│   └── main
-│       ├── java
-│       │   └── com.springbites
-│       │       │
-│       │       ├── SpringbitesBackendApplication.java
-│       │       │
-│       │       ├── config
-│       │       │   ├── PasswordConfig.java
-│       │       │   └── SecurityConfig.java
-│       │       │
-│       │       ├── controller
-│       │       │   ├── AuthController.java
-│       │       │   ├── BrandController.java
-│       │       │   ├── CartController.java
-│       │       │   ├── CategoryController.java
-│       │       │   ├── OrderController.java
-│       │       │   └── ProductController.java
-│       │       │
-│       │       ├── dto
-│       │       │   ├── AddToCartRequest.java
-│       │       │   ├── AuthRequest.java
-│       │       │   ├── AuthResponse.java
-│       │       │   ├── BrandRequest.java
-│       │       │   ├── BrandResponse.java
-│       │       │   ├── CartItemResponse.java
-│       │       │   ├── CartResponse.java
-│       │       │   ├── CategoryRequest.java
-│       │       │   ├── CategoryResponse.java
-│       │       │   ├── OrderItemResponse.java
-│       │       │   ├── OrderResponse.java
-│       │       │   ├── PlaceOrderRequest.java
-│       │       │   ├── ProductRequest.java
-│       │       │   └── ProductResponse.java
-│       │       │
-│       │       ├── entity
-│       │       │   ├── Brand.java
-│       │       │   ├── Cart.java
-│       │       │   ├── CartItem.java
-│       │       │   ├── Category.java
-│       │       │   ├── Order.java
-│       │       │   ├── OrderItem.java
-│       │       │   ├── Product.java
-│       │       │   ├── Role.java
-│       │       │   └── User.java
-│       │       │
-│       │       ├── exception
-│       │       │   ├── CartEmptyException.java
-│       │       │   ├── GlobalExceptionHandler.java
-│       │       │   ├── InsufficientStockException.java
-│       │       │   └── ResourceNotFoundException.java
-│       │       │
-│       │       ├── repository
-│       │       │   ├── BrandRepository.java
-│       │       │   ├── CartRepository.java
-│       │       │   ├── CategoryRepository.java
-│       │       │   ├── OrderRepository.java
-│       │       │   ├── ProductRepository.java
-│       │       │   └── UserRepository.java
-│       │       │
-│       │       ├── security
-│       │       │   ├── JwtFilter.java
-│       │       │   └── JwtUtil.java
-│       │       │
-│       │       └── service
-│       │           ├── AuthService.java
-│       │           ├── BrandService.java
-│       │           ├── CartService.java
-│       │           ├── CategoryService.java
-│       │           ├── OrderService.java
-│       │           └── ProductService.java
-│       │
-│       └── resources
-│           └── application.properties
-│
-└── pom.xml
+DB_PASSWORD=<your MySQL root password>;ADMIN_EMAIL=admin@springbites.test;ADMIN_PASSWORD=<choose one>
 ```
 
----
+Run it. It starts on http://localhost:8089, creates the `springbites` database and fills in the menu.
 
-## Tech Stack
+If you ran an older version of this project, first drop the old `springbites` database, because its tables don't match the new code. This deletes the data in it.
 
-| Layer      | Technology            |
-| ---------- | --------------------- |
-| Backend    | Spring Boot 3         |
-| Security   | Spring Security + JWT |
-| Database   | MySQL                 |
-| ORM        | Hibernate / JPA       |
-| Build Tool | Maven                 |
-| Validation | Jakarta Validation    |
-
----
-
-## Authentication Flow
-
-1. User registers → `/api/auth/register`
-2. User logs in → `/api/auth/login`
-3. Server returns JWT token
-4. Client sends token in header:
-
-```
-Authorization: Bearer <token>
-```
-
-5. JwtFilter validates token
-6. Role-based access is enforced
-
----
-
-## API Endpoints
-
-### Public APIs
-
-| Method | Endpoint           | Description   |
-| ------ | ------------------ | ------------- |
-| POST   | /api/auth/register | Register user |
-| POST   | /api/auth/login    | Login user    |
-
----
-
-### User APIs (Authenticated)
-
-| Method | Endpoint      | Description  |
-| ------ | ------------- | ------------ |
-| GET    | /api/products | Get products |
-| POST   | /api/cart/add | Add to cart  |
-| GET    | /api/cart     | View cart    |
-| POST   | /api/orders   | Place order  |
-
----
-
-### Admin APIs (ADMIN only)
-
-| Method | Endpoint                 | Description     |
-| ------ | ------------------------ | --------------- |
-| POST   | /api/admin/brands        | Create brand    |
-| POST   | /api/admin/categories    | Create category |
-| POST   | /api/admin/products      | Create product  |
-| PUT    | /api/admin/products/{id} | Update product  |
-| DELETE | /api/admin/products/{id} | Delete product  |
-
----
-
-## Postman Testing Guide
-
-### Step 1: Register
-
-**POST** `/api/auth/register`
-
-Body:
-
-```json
-{
-  "email": "user@gmail.com",
-  "password": "123456"
-}
-```
-
----
-
-### Step 2: Login
-
-**POST** `/api/auth/login`
-
-Copy the returned JWT token.
-
----
-
-### Step 3: Use Token
-
-In Postman:
-
-```
-Authorization → Bearer Token → <paste token>
-```
-
----
-
-## Testing Admin APIs
-
-Only works if user role = ADMIN.
-
-Either:
-
-* Update role in DB to ADMIN
-* or create admin manually in DB
-
-Example SQL:
-
-```sql
-update users set role='ADMIN' where email='admin@gmail.com';
-```
-
-Then login again to get ADMIN token.
-
----
-
-## Database Configuration
-
-Example `application.properties`:
-
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/springbites
-spring.datasource.username=root
-spring.datasource.password=11647908 
-
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.format_sql=true
-```
-
----
-
-## Running the Project
-
-### 1. Clone repo
+**Frontend.** Open the `frontend` folder in VS Code and run this in its terminal:
 
 ```bash
-git clone <repo-url>
-cd springbites-backend
+npm install
+npm run dev
 ```
 
-### 2. Configure MySQL
+Open http://localhost:5173. Vite passes every `/api` call on to Spring Boot.
 
-Create database:
+**Tests.** `mvnw.cmd test` on Windows, `./mvnw test` elsewhere. They use an in-memory database, so MySQL isn't needed.
 
-```sql
-CREATE DATABASE springbites;
+**Everything in Docker.** Copy `.env.example` to `.env`, fill it in, run `docker compose up -d --build` and open http://localhost.
+
+## API
+
+Interactive docs are at `/swagger-ui.html` while the backend runs. Send the token from login as `Authorization: Bearer <token>`.
+
+| Who       | Method and path                                  | What it does                     |
+| --------- | ------------------------------------------------ | -------------------------------- |
+| Anyone    | `POST /api/auth/register`, `POST /api/auth/login` | Returns a JWT                   |
+| Anyone    | `GET /api/products`, `/api/products/{id}`        | The menu                         |
+| Anyone    | `GET /api/categories`, `/api/brands`             | Menu sections and brands         |
+| Customer  | `GET /api/cart`, `POST /api/cart/add`            | Read the cart, add to it         |
+| Customer  | `PUT` or `DELETE /api/cart/items/{productId}`    | Change quantity, remove          |
+| Customer  | `DELETE /api/cart/clear`                         | Empty the cart                   |
+| Customer  | `POST /api/orders`, `GET /api/orders`            | Place an order, see own orders   |
+| Admin     | `POST /api/admin/products`                       | Add a product                    |
+| Admin     | `PUT` or `DELETE /api/admin/products/{id}`       | Change or remove a product       |
+| Admin     | `POST /api/admin/categories`, `/api/admin/brands` | Add a category or brand         |
+| Admin     | `GET /api/admin/orders`, `PUT /api/admin/orders/{id}/status` | Manage orders        |
+
+Errors always look like `{"error": "message"}`.
+
+## How the code is organised
+
+```
+src/main/java/com/springbites
+  controller/   URLs and request checks
+  service/      business rules and transactions
+  repository/   database queries
+  entity/       database tables
+  dto/          what the API receives and returns
+  security/     reads and checks the JWT
+  config/       access rules, first-run menu
+  exception/    turns exceptions into error responses
+frontend/src
+  api.js        the only file that calls the backend
+  store.jsx     login, cart and messages shared by all pages
+  pages/        one file per page
+  three/        the 3D models
+deploy/         AWS template and steps
 ```
 
-### 3. Run application
+## Known limits
 
-Using Maven:
-
-```bash
-mvn spring-boot:run
-```
-
-Application runs at:
-
-```
-http://localhost:8089
-```
-
----
-
-## Future Improvements
-
-* Refresh token support
-* Swagger documentation
-* Redis caching
-* Payment integration
-* Docker support
-* Rate limiting
-
----
+- It is a demo: there is no payment and nothing is delivered
+- A JWT stays valid for 24 hours, so logging out or removing an admin's role doesn't cancel a token already issued
+- There is no limit on repeated login attempts yet
 
 ## Contributors
 
 * Lalit — Security & Platform (Login and Register)
 * Aditi — Cart & Orders
-* Ayushi- Catalog Module 
-
-
+* Ayushi- Catalog Module

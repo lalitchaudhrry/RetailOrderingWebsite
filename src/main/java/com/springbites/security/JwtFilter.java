@@ -1,5 +1,6 @@
 package com.springbites.security;
 
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,21 +31,24 @@ public class JwtFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
 
         if (header != null && header.startsWith("Bearer ")) {
-
-            String token = header.substring(7);
-
-            String email = jwtUtil.extractEmail(token);
-            String role = jwtUtil.extractRole(token);
-
-            var auth = new UsernamePasswordAuthenticationToken(
-                    email,
-                    null,
-                    List.of(new SimpleGrantedAuthority("ROLE_" + role))
-            );
-
-            SecurityContextHolder.getContext().setAuthentication(auth);
+            authenticate(header.substring(7));
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void authenticate(String token) {
+        try {
+            JwtUtil.TokenUser user = jwtUtil.parse(token);
+            var auth = new UsernamePasswordAuthenticationToken(
+                    user.email(),
+                    null,
+                    List.of(new SimpleGrantedAuthority("ROLE_" + user.role()))
+            );
+            SecurityContextHolder.getContext().setAuthentication(auth);
+        } catch (JwtException | IllegalArgumentException ex) {
+            // Expired or fake token: carry on as a guest. Protected URLs then answer 401
+            SecurityContextHolder.clearContext();
+        }
     }
 }

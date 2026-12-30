@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets and built frontend ###
+.env
+src/main/resources/static/

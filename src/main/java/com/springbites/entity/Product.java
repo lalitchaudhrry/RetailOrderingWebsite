@@ -1,10 +1,14 @@
 package com.springbites.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.math.BigDecimal;
 
 @Entity
-@Data
+@Getter
+@Setter
 public class Product {
 
     @Id
@@ -12,8 +16,21 @@ public class Product {
     private Long id;
 
     private String name;
-    private Double price;
+
+    private String description;
+
+    // Which picture / 3D model the frontend shows, for example "margherita"
+    private String imageKey;
+
+    private Boolean vegetarian = true;
+
+    // BigDecimal, not Double: money must not pick up rounding errors
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
+
     private Integer stock;
+
+    // Deleting a product only sets this to false, because old orders still point to it
     private Boolean active = true;
 
     @ManyToOne
