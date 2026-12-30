@@ -1,0 +1,205 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  SpringBites demo. Visitors reach CloudFront over HTTPS; CloudFront forwards to one small
+  server that runs the app and MySQL in Docker. See deploy/README.md for cost and steps.
+
+Parameters:
+  AdminEmail:
+    Type: String
+    Default: admin@springbites.test
+    Description: Login email of the shop admin. The password is generated on the server.
+  Branch:
+    Type: String
+    Default: main
+    AllowedPattern: "[A-Za-z0-9._/-]+"
+    Description: Git branch to deploy
+  RepositoryUrl:
+    Type: String
+    Default: https://github.com/lalitchaudhrry/RetailOrderingWebsite.git
+    AllowedPattern: "https://github\\.com/[A-Za-z0-9._/-]+"
+  CloudFrontPrefixList:
+    Type: String
+    Description: ID (pl-...) of com.amazonaws.global.cloudfront.origin-facing, from VPC > Managed prefix lists
+    AllowedPattern: "pl-[a-z0-9]+"
+  UbuntuImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: springbites}]
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref Gateway
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.0.0/26
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref Routes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Gateway
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref Routes
+
+  # Only CloudFront can open a connection. No SSH port: use Session Manager instead
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTP from CloudFront only
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourcePrefixListId: !Ref CloudFrontPrefixList
+          Description: CloudFront
+
+  # The address is attached before the server starts, so downloads at first boot aren't cut off
+  NetworkCard:
+    Type: AWS::EC2::NetworkInterface
+    Properties:
+      SubnetId: !Ref Subnet
+      GroupSet: [!Ref Firewall]
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+  AddressAttachment:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt Address.AllocationId
+      NetworkInterfaceId: !Ref NetworkCard
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: save-admin-password
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/springbites/admin-password
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServerRole]
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [AddressAttachment, InternetRoute, SubnetRoutes]
+    Properties:
+      InstanceType: t4g.small
+      ImageId: !Ref UbuntuImage
+      IamInstanceProfile: !Ref ServerProfile
+      CreditSpecification:
+        CPUCredits: standard # never bills extra for bursts
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1 # containers can't read the server's AWS credentials
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          NetworkInterfaceId: !Ref NetworkCard
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: 20, VolumeType: gp3, Encrypted: true}
+      Tags: [{Key: Name, Value: springbites}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          # 2 GB of swap so the first build fits in memory
+          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y git openssl docker.io docker-buildx docker-compose-v2
+          snap install aws-cli --classic
+
+          git clone --depth 1 --branch '${Branch}' '${RepositoryUrl}' /opt/springbites
+          cd /opt/springbites
+
+          # Secrets are made here, on the server, and are never in Git or in this template
+          set +x
+          umask 077
+          ADMIN_PASSWORD=$(openssl rand -hex 12)
+          printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\n' \
+            "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" '${AdminEmail}' "$ADMIN_PASSWORD" > .env
+          /snap/bin/aws ssm put-parameter --region ${AWS::Region} --name /springbites/admin-password \
+            --type SecureString --overwrite --value "$ADMIN_PASSWORD" > /dev/null
+          set -x
+
+          docker compose up -d --build
+
+  Website:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: springbites
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200 # includes India
+        Origins:
+          - Id: server
+            DomainName: !Sub
+              - ec2-${Dashed}.${AWS::Region}.compute.amazonaws.com
+              - Dashed: !Join ["-", !Split [".", !GetAtt Address.PublicIp]]
+            CustomOriginConfig:
+              OriginProtocolPolicy: http-only
+        DefaultCacheBehavior:
+          TargetOriginId: server
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+        CacheBehaviors:
+          # File names in /assets change with every build, and pictures rarely change: cache them
+          - PathPattern: /assets/*
+            TargetOriginId: server
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+          - PathPattern: /food/*
+            TargetOriginId: server
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+
+Outputs:
+  WebsiteUrl:
+    Description: Open this about 15 minutes after the stack is created
+    Value: !Sub https://${Website.DomainName}
+  AdminPasswordLocation:
+    Value: Systems Manager > Parameter Store > /springbites/admin-password
